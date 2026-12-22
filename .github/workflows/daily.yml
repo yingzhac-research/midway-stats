@@ -1,0 +1,27 @@
+# 每天自动取前一天的全服对局数，更新 stats.json。
+# 第二次是备用：第一次没跑成（GitHub 太忙或 OpenDota 没回应）时补上；没有新数据就什么都不提交。
+name: daily
+on:
+  schedule:
+    - cron: "17 2 * * *"    # 北京时间 10:17
+    - cron: "17 9 * * *"    # 北京时间 17:17
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: 取数
+        run: python3 -I -B update.py
+      - name: 提交新数据
+        run: |
+          git add -A days days.json stats.json
+          if git diff --cached --quiet; then echo "没有新数据"; exit 0; fi
+          day=$(python3 -c 'import json; print(json.load(open("stats.json"))["days"][-1])')
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "数据到 $day"
+          git push
