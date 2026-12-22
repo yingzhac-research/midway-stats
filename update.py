@@ -56,11 +56,13 @@ def ask(sql):
 
 
 def ladder(start, days):
-    """[match id, start time] every 250,000 ids: turns days into ranges of ids, the only filter the table is fast on"""
+    """[match id, start time] every 250,000 ids: turns days into ranges of ids, the only filter the table is fast on.
+    The last step is the newest run in the table: the steps are two to five hours apart, too far to tell that a day is over"""
     top = start + 3_500_000 * days + 2_000_000
-    rows = ask(f"""select x, (select start_time from public_matches where match_id >= x order by match_id limit 1) t
-                   from generate_series({start}::bigint, {top}::bigint, 250000) x""")
-    return [(int(r["x"]), int(r["t"])) for r in rows if r["t"] is not None]
+    rows = ask(f"""(select x, (select start_time from public_matches where match_id >= x order by match_id limit 1) t
+                    from generate_series({start}::bigint, {top}::bigint, 250000) x)
+                   union all (select match_id, start_time from public_matches order by match_id desc limit 1)""")
+    return sorted((int(r["x"]), int(r["t"])) for r in rows if r["t"] is not None)
 
 
 def fetch(day, lo, hi):
